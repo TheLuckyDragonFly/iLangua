@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<title>Lecteur</title>
+<style>
+:root{--bg:#f4f5f7;--fg:#1d2330;--mut:#6b7385;--card:#fff;--ac:#2a5d9f;--bd:#dde1e8;--s1:#ffc9a3;--s2:#ffe3a0;--s3:#dcefa8;--s4:#c4e4cc;--u:#7aa7e6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e6e8ee;--mut:#9199ab;--card:#1e222b;--ac:#7fb0f0;--bd:#303644;--s1:#6e4424;--s2:#665722;--s3:#4b5c25;--s4:#2d4d38;--u:#4a76b5}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,sans-serif}
+main{padding:16px 16px calc(84px + env(safe-area-inset-bottom,0px));max-width:40rem;margin:auto}
+h1{font-size:1.6rem;margin:.4em 0 .6em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:10px 14px;cursor:pointer}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+input,select,textarea{width:100%;border:1px solid var(--bd);background:var(--card);border-radius:10px;padding:10px;margin:4px 0 10px}
+textarea{min-height:90px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:0 0 10px}
+.card[data-a]{cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.big{display:block;width:100%;padding:20px;font-size:1.15rem;margin-bottom:10px;text-align:left}
+.mut{color:var(--mut);font-size:.9rem}
+.tag{display:inline-block;font-size:.8rem;border:1px solid var(--bd);border-radius:20px;padding:1px 9px;margin-right:6px;color:var(--mut)}
+.badge{background:var(--ac);color:#fff;border-radius:20px;padding:1px 10px;font-size:.9rem;margin-left:8px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px);z-index:10}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 4px;color:var(--mut)}
+nav button.on{color:var(--ac);font-weight:600}
+body.rd nav{display:none}
+.rh{position:sticky;top:env(safe-area-inset-top,0px);display:flex;gap:10px;align-items:center;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--bd);z-index:5}
+.rh button{padding:4px 12px;font-size:1.3rem}
+#txt{line-height:1.85;padding:14px 0 45vh}
+#txt p{margin:0 0 1.1em}
+.w{cursor:pointer;border-radius:4px}
+.s0{border-bottom:2px dotted var(--u)}
+.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s4{background:var(--s4)}
+.s5{border-bottom:1px dotted var(--bd)}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .2s;max-height:72vh;overflow:auto;box-shadow:0 -8px 28px #0003;z-index:20}
+#sheet.open{transform:none}
+#sheet h2{margin:0 0 6px;font-size:1.4rem}
+.tr{font-size:1.2rem;margin:4px 0}.df{color:var(--mut);margin:4px 0}
+.st{display:flex;gap:6px;margin:12px 0}
+.st button{flex:1;padding:10px 0}
+.st button.on{outline:2px solid var(--ac)}
+.front{font-size:1.8rem;text-align:center;margin:30px 0 10px}
+.ctx{text-align:center;color:var(--mut);font-style:italic}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;z-index:30;display:none}
+details{margin:8px 0}summary{cursor:pointer;padding:6px 0}
+.end{text-align:center;color:var(--mut)}
+body.nohl .w{background:none!important;border-bottom:0!important}
+.rh b{flex:1}
+#onl p{margin:4px 0}
+details>.card{margin-top:6px}
+</style></head><body>
+<main id="v"></main>
+<div id="sheet"></div><div id="toast"></div>
+<nav><button data-a="go" data-v="home" data-g="home">Accueil</button><button data-a="go" data-v="lib" data-g="lib">Bibliothèque</button><button data-a="go" data-v="rev" data-g="rev">Révision</button></nav>
+<input type="file" id="bf" accept=".json" hidden>
+<script>
+const DB=new Promise((res,rej)=>{try{const r=indexedDB.open('lecteur',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const kvGet=k=>DB.then(db=>new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}));
+const kvSet=(k,v)=>DB.then(db=>new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=r;t.onerror=r})).catch(()=>{});
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const keyOf=s=>s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\-]+/gu,' ').trim();
+const WORD=/[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*/gu, SEP=/^[\s'’]+$/;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const LANGS0=[{c:'en',n:'Anglais'},{c:'nl',n:'Néerlandais'},{c:'es',n:'Espagnol'}],LVL=['A1','A2','B1','B2','C1','C2'];
+const lname=c=>(S.langs.find(l=>l.c===c)||{n:c}).n;
+const PROMPT=`Tu prépares un texte pour mon application de lecture de langues. Réponds uniquement avec un fichier JSON valide (UTF-8), sans aucun commentaire autour.
+
+Format :
+{
+  "titre": "…",
+  "langue": "en | nl | es",
+  "niveau": "A1 | A2 | B1 | B2 | C1 | C2",
+  "texte": "Paragraphe 1.\\n\\nParagraphe 2.",
+  "glossaire": [
+    {"terme": "…", "trad": "…", "def": "…"}
+  ]
+}
+
+Règles :
+- "texte" : le texte original, inchangé, paragraphes séparés par \\n\\n.
+- "glossaire" : TOUS les mots du texte, sans exception (mots grammaticaux compris), une seule entrée par mot ou expression, sans doublon.
+- Les expressions, locutions, verbes à particule et groupes de mots qui ont un sens ensemble sont des entrées à part entière (ex. « sin embargo », « look forward to »). Ajoute aussi leurs mots isolés s'ils ont un sens propre.
+- "terme" : exactement la forme écrite dans le texte, en minuscules (mot conjugué ou accordé tel qu'il apparaît), sans ponctuation.
+- "trad" : traduction française brève, adaptée au contexte. Pour une forme conjuguée, ajoute l'infinitif entre parenthèses.
+- "def" : définition simple dans la langue du texte, une phrase, au niveau du texte. Facultative pour les mots très courants.
+- "niveau" : estimé d'après le vocabulaire et la grammaire.
+- Si le texte est long, découpe-le en plusieurs fichiers titrés « Titre (1/3) », « Titre (2/3) »…`;
+const IV=[0,1,3,7,14,30], DAY=864e5;
+let S={texts:[],vocab:{},lex:{},set:{show:'both',size:19,hl:1,native:'fr'},langs:LANGS0,last:null,seeded:0},V='home',cur=null,T=[],F={lang:'',lvl:''},G={q:'',lang:'',st:'',open:''},R=null,sh=null,tm;
+function save(){clearTimeout(tm);tm=setTimeout(()=>kvSet('state',S),300)}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+
+/* ---------- Import ---------- */
+function addText(o){
+  if(!o||!o.texte||!o.langue)return 0;
+  const L=String(o.langue).toLowerCase().trim();if(!S.langs.some(l=>l.c===L))S.langs.push({c:L,n:L.toUpperCase()});
+  let g=o.glossaire||[];
+  if(!Array.isArray(g))g=Object.entries(g).map(([terme,trad])=>({terme,trad}));
+  g.forEach(e=>{if(e&&e.terme){const k=keyOf(e.terme);if(k)S.lex[L+'|'+k]={terme:e.terme,trad:e.trad||'',def:e.def||''}}});
+  S.texts.push({id:uid(),titre:o.titre||'Sans titre',langue:L,niveau:o.niveau||'?',texte:String(o.texte),pos:0});
+  return 1}
+function parseImport(txt){
+  try{const o=JSON.parse(txt),a=Array.isArray(o)?o:[o];let n=0;a.forEach(x=>n+=addText(x));save();toast(n?n+' texte(s) importé(s)':'Aucun texte valide : il faut « texte » et « langue »');go('lib')}
+  catch(e){toast('Fichier JSON illisible : '+e.message)}}
+function seed(){addText({titre:'Exemple : la panadería',langue:'es',niveau:'A1',
+ texte:'Cada mañana, Lucía va a la panadería de su barrio. Siempre compra pan y, a veces, un poco de queso.\n\nHoy hay mucha gente. Lucía espera su turno con paciencia, sin embargo tiene prisa porque llega tarde al trabajo.',
+ glossaire:[{terme:'cada mañana',trad:'chaque matin'},{terme:'panadería',trad:'boulangerie',def:'Tienda donde se vende pan.'},{terme:'barrio',trad:'quartier'},{terme:'pan',trad:'pain'},{terme:'queso',trad:'fromage'},{terme:'mucha gente',trad:'beaucoup de monde'},{terme:'turno',trad:'tour (dans une file)'},{terme:'paciencia',trad:'patience'},{terme:'sin embargo',trad:'cependant',def:'Expresa oposición a lo dicho antes.'},{terme:'tiene prisa',trad:'être pressé(e)',def:'Tener prisa: necesitar hacer algo rápido.'},{terme:'llega tarde',trad:'arrive en retard'},{terme:'trabajo',trad:'travail'}]})}
+
+function seed2(){addText({titre:'El viaje de Lucía (texte long)',langue:'es',niveau:'A2',
+ texte:'Lucía se despierta muy temprano. Hoy es un día especial: por fin va a visitar a su abuela en el pueblo. Prepara una maleta pequeña y se toma un café rápido en la cocina.\n\nEn la estación hay mucha gente. Algunos leen el periódico, otros miran el móvil mientras esperan el tren. Lucía compra un billete y busca su andén.\n\nEl tren sale puntual. Por la ventana, Lucía ve campos verdes, casas blancas y montañas lejanas. Se acuerda de los veranos de su infancia, cuando jugaba con sus primos bajo los olivos.\n\nA mitad del viaje, un señor mayor se sienta a su lado. Se llama Don Manuel y tiene una sonrisa amable. Le pregunta adónde va, y Lucía le cuenta que su abuela vive en un pueblo pequeño cerca del río.\n\n—Conozco ese pueblo —dice Don Manuel—. Tiene la mejor panadería de la región. Si tienes tiempo, prueba el pan con aceite de oliva.\n\nLucía sonríe. Siempre le ha gustado el pan caliente, aunque últimamente casi no tiene tiempo para disfrutarlo. Entre el trabajo y las reuniones, los días pasan demasiado deprisa.\n\nCuando el tren llega al pueblo, su abuela ya la está esperando en el andén. Lleva un vestido azul y un sombrero de paja. Se abrazan durante un largo rato sin decir nada.\n\nEsa noche cenan en el jardín, bajo un cielo lleno de estrellas. Lucía piensa que, a veces, hay que parar un momento para recordar lo que de verdad importa.',
+ glossaire:{"se despierta":"se réveille","temprano":"tôt","por fin":"enfin","abuela":"grand-mère","pueblo":"village","maleta":"valise","estación":"gare","billete":"billet","andén":"quai","puntual":"à l'heure","campos":"champs","infancia":"enfance","primos":"cousins","olivos":"oliviers","señor mayor":"monsieur âgé","sonrisa amable":"sourire aimable","adónde va":"où il/elle va","río":"rivière","conozco":"je connais (conocer)","aceite de oliva":"huile d'olive","pan caliente":"pain chaud","últimamente":"ces derniers temps","deprisa":"vite","vestido":"robe","sombrero de paja":"chapeau de paille","se abrazan":"s'étreignent (abrazarse)","cielo":"ciel","estrellas":"étoiles","lo que de verdad importa":"ce qui compte vraiment","a veces":"parfois","reuniones":"réunions"}})}
+
+/* ---------- Lecture ---------- */
+function tok(p){const o=[];let l=0,m;WORD.lastIndex=0;while((m=WORD.exec(p))){if(m.index>l)o.push({t:p.slice(l,m.index)});o.push({t:m[0],w:1,k:keyOf(m[0])});l=m.index+m[0].length}if(l<p.length)o.push({t:p.slice(l)});return o}
+function maxN(L){let m=1;Object.keys(S.lex).concat(Object.keys(S.vocab)).forEach(k=>{if(k.startsWith(L+'|'))m=Math.max(m,k.slice(L.length+1).split(' ').length)});return Math.min(m,8)}
+function renderText(t){
+  const L=t.langue,mx=maxN(L),has=k=>S.lex[L+'|'+k]||S.vocab[L+'|'+k];
+  T=t.texte.split(/\n+/).filter(x=>x.trim()).map(tok);
+  return T.map((tk,p)=>{let h='',i=0;
+    while(i<tk.length){const x=tk[i];
+      if(!x.w){h+=esc(x.t);i++;continue}
+      let n=1,j=i,key=x.k,f=has(key)?{n:1,end:i}:null;
+      while(n<mx){const sp=tk[j+1],nw=tk[j+2];if(!sp||sp.w||!SEP.test(sp.t)||!nw||!nw.w)break;key+=' '+nw.k;j+=2;n++;if(has(key))f={n,end:j}}
+      const end=f?f.end:i,nn=f?f.n:1,v=S.vocab[L+'|'+keyOf(tk.slice(i,end+1).map(a=>a.t).join(''))];
+      const st=v?v.status:(f?0:'x');
+      h+=`<span class="w s${st}" data-p="${p}" data-i="${i}" data-n="${nn}">${esc(tk.slice(i,end+1).map(a=>a.t).join(''))}</span>`;
+      i=end+1}
+    return '<p>'+h+'</p>'}).join('')}
+function span(p,i,n){const tk=T[p];let j=i,c=1;while(c<n&&j<tk.length-1){j++;if(tk[j].w)c++}return{s:tk.slice(i,j+1).map(x=>x.t).join(''),j}}
+function ctxOf(p,i){const tk=T[p],f=tk.map(x=>x.t).join('');let o=0;for(let a=0;a<i;a++)o+=tk[a].t.length;const s=Math.max(f.lastIndexOf('.',o-1),f.lastIndexOf('!',o-1),f.lastIndexOf('?',o-1))+1;let e=f.slice(o).search(/[.!?]/);e=e<0?f.length:o+e+1;return f.slice(s,e).trim()}
+/* ---------- Dictionnaire en ligne ---------- */
+const ONL={};
+const dec=h=>{const t=document.createElement('textarea');t.innerHTML=h;return t.value};
+const strip=h=>dec(String(h).replace(/<[^>]+>/g,'')).replace(/\s+/g,' ').trim();
+const jget=u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()});
+async function online(L,term){
+  const id=L+'|'+keyOf(term);if(ONL[id])return ONL[id];
+  const o={trad:'',def:''},nat=S.set.native||'fr',q=encodeURIComponent(term.toLowerCase());
+  await Promise.all([
+    jget(`https://api.mymemory.translated.net/get?q=${q}&langpair=${L}|${nat}`).then(r=>{const t=strip((r.responseData||{}).translatedText||'');o.trad=/MYMEMORY|INVALID/.test(t)?'':t}).catch(()=>{}),
+    (async()=>{const d=[];
+      if(L==='en'){try{const r=await jget('https://api.dictionaryapi.dev/api/v2/entries/en/'+q);r[0].meanings.slice(0,2).forEach(m=>d.push(m.partOfSpeech+' : '+m.definitions[0].definition))}catch(e){}}
+      if(!d.length)for(const h of [L,'en']){try{const r=await jget(`https://${h}.wiktionary.org/api/rest_v1/page/definition/${q}`);(r[L]||Object.values(r)[0]||[]).slice(0,2).forEach(m=>{const x=(m.definitions||[]).find(z=>strip(z.definition));if(x)d.push(m.partOfSpeech+' : '+strip(x.definition))});if(d.length)break}catch(e){}}
+      o.def=d.join('\n')})()]);
+  if(o.trad.toLowerCase()===term.toLowerCase())o.trad='';
+  if(o.trad||o.def)ONL[id]=o;return o}
+function drawSheet(){
+  const{p,i,n}=sh,L=cur.langue,{s,j}=span(p,i,n),id=L+'|'+keyOf(s),v=S.vocab[id],x=v||S.lex[id]||{},st=v?v.status:0,tk=T[p],sw=S.set.show;
+  const ext=tk[j+1]&&!tk[j+1].w&&SEP.test(tk[j+1].t)&&tk[j+2]&&tk[j+2].w;
+  const disp=(sw!=='def'&&x.trad?`<p class="tr">${esc(x.trad)}</p>`:'')+(sw!=='trad'&&x.def?`<p class="df">${esc(x.def)}</p>`:'');
+  $('#sheet').innerHTML=`<div class="row"><h2 style="flex:3">${esc(s)}</h2><button data-a="shr" ${n>1?'':'disabled'}>− mot</button><button data-a="ext" ${ext?'':'disabled'}>+ mot</button><button data-a="close">✕</button></div>
+  ${disp||'<div id="onl" class="mut"></div>'}
+  <details ${x.trad?'':'open'}><summary class="mut">Modifier la traduction / définition</summary>
+  <input id="ft" placeholder="Traduction (ma langue)" value="${esc(x.trad)}"><textarea id="fd" placeholder="Définition (langue du texte)">${esc(x.def)}</textarea></details>
+  <div class="mut">Niveau de connaissance</div>
+  <div class="st">${[1,2,3,4,5].map(k=>`<button data-a="st" data-v="${k}" class="${st===k?'on':''}">${k===5?'Connu':k}</button>`).join('')}</div>
+  ${v?'<button data-a="forget">Retirer de mes mots</button>':''}`;
+  $('#sheet').classList.add('open');
+  sh.id=id;
+  if(!x.trad&&!x.def){const o=$('#onl');
+    if(!navigator.onLine){o.textContent='Hors connexion : ajoute ta traduction ci-dessous.';return}
+    o.textContent='Recherche en ligne…';
+    online(L,s).then(r=>{const b=$('#onl');if(!sh||sh.id!==id||!b)return;
+      if(!r.trad&&!r.def){b.textContent='Rien trouvé en ligne. Ajoute ta traduction ci-dessous.';return}
+      b.innerHTML='<span class="tag">en ligne, à vérifier</span>'+(r.trad?`<p class="tr">${esc(r.trad)}</p>`:'')+(r.def?`<p class="df">${esc(r.def).replace(/\n/g,'<br>')}</p>`:'');
+      if(!$('#ft').value)$('#ft').value=r.trad;if(!$('#fd').value)$('#fd').value=r.def})}}
+function saveWord(status){
+  const{p,i,n}=sh,L=cur.langue,{s}=span(p,i,n),id=L+'|'+keyOf(s),o=S.vocab[id];
+  S.vocab[id]={term:s.trim(),lang:L,trad:$('#ft').value.trim(),def:$('#fd').value.trim(),status,box:o?o.box:0,due:o?o.due:Date.now(),ctx:o?o.ctx:ctxOf(p,i),tid:cur.id,added:o?o.added:Date.now()};
+  refresh();save()}
+function refresh(){const y=scrollY;$('#txt').innerHTML=renderText(cur);scrollTo(0,y);if(sh)drawSheet()}
+
+/* ---------- Vues ---------- */
+const due=()=>Object.values(S.vocab).filter(v=>v.status<5&&v.due<=Date.now());
+function home(){
+  const vs=Object.values(S.vocab),lr=S.texts.find(t=>t.id===S.last),d=due().length;
+  return `<h1>Lecteur</h1>
+  ${lr?`<div class="card" data-a="open" data-id="${lr.id}"><div class="mut">Reprendre la lecture</div><b>${esc(lr.titre)}</b> <span class="mut">${Math.round((lr.pos||0)*100)} %</span></div>`:''}
+  <button class="big pri" data-a="go" data-v="lib">Lire un texte</button>
+  <button class="big" data-a="go" data-v="rev">Réviser<span class="badge">${d}</span></button>
+  <p class="mut">${vs.filter(v=>v.status<5).length} mots en cours · ${vs.filter(v=>v.status===5).length} mots connus</p>
+  <details><summary>Réglages et sauvegarde</summary><div class="card">
+  <label>Afficher dans la fiche du mot</label>
+  <select data-s="show"><option value="both" ${S.set.show==='both'?'selected':''}>Traduction et définition</option><option value="trad" ${S.set.show==='trad'?'selected':''}>Traduction (ma langue)</option><option value="def" ${S.set.show==='def'?'selected':''}>Définition (langue du texte)</option></select>
+  <label>Taille du texte : <span id="sz">${S.set.size}</span> px</label>
+  <input type="range" min="14" max="30" value="${S.set.size}" data-s="size">
+  <label>Ma langue (pour les traductions en ligne)</label><input data-s="native" value="${esc(S.set.native)}" maxlength="5">
+  <label>Langues disponibles : ${S.langs.map(l=>esc(l.n)).join(', ')}</label>
+  <div class="row"><input id="lc" placeholder="Code (de, it…)"><input id="ln" placeholder="Nom de la langue"><button data-a="addl">Ajouter</button></div>
+  <label>Prompt à donner pour préparer un texte</label><textarea id="pp" readonly style="min-height:150px">${esc(PROMPT)}</textarea><button data-a="cp" style="margin-bottom:12px">Copier le prompt</button>
+  <div class="row"><button data-a="bk">Exporter une sauvegarde</button><button data-a="bki">Restaurer une sauvegarde</button></div>
+  <p class="mut">Les données restent sur cet appareil. Fais une sauvegarde de temps en temps.</p></div></details>`}
+function lib(){
+  const langs=[...new Set(S.texts.map(t=>t.langue))],lvls=[...new Set(S.texts.map(t=>t.niveau))].sort();
+  const l=S.texts.filter(t=>(!F.lang||t.langue===F.lang)&&(!F.lvl||t.niveau===F.lvl));
+  return `<h1>Bibliothèque</h1>
+  <div class="row"><select data-f="lang"><option value="">Toutes les langues</option>${langs.map(a=>`<option value="${esc(a)}" ${F.lang===a?'selected':''}>${esc(lname(a))}</option>`).join('')}</select>
+  <select data-f="lvl"><option value="">Tous les niveaux</option>${lvls.map(a=>`<option ${F.lvl===a?'selected':''}>${esc(a)}</option>`).join('')}</select></div>
+  ${l.map(t=>`<div class="card" data-a="open" data-id="${t.id}"><b>${esc(t.titre)}</b><div><span class="tag">${esc(lname(t.langue))}</span><span class="tag">${esc(t.niveau)}</span><span class="mut">${t.texte.split(/\s+/).length} mots · lu à ${Math.round((t.pos||0)*100)} %</span></div>
+  <div style="text-align:right"><button data-a="del" data-id="${t.id}">Supprimer</button></div></div>`).join('')||'<p class="mut">Aucun texte. Importe-en un ci-dessous.</p>'}
+  <details><summary><b>Importer</b></summary><div class="card">
+  <label>Fichier préparé (.json)</label><input type="file" id="fi" accept=".json" multiple>
+  <label>… ou colle le JSON ici</label><textarea id="pj"></textarea><button data-a="imp">Importer le JSON</button>
+  <hr style="border:0;border-top:1px solid var(--bd);margin:16px 0">
+  <label>Texte brut sans glossaire</label>
+  <input id="it" placeholder="Titre"><div class="row"><select id="il">${S.langs.map(l=>`<option value="${esc(l.c)}">${esc(l.n)}</option>`).join('')}</select><select id="in">${LVL.map(a=>`<option>${a}</option>`).join('')}</select></div>
+  <textarea id="ix" placeholder="Le texte…"></textarea><button data-a="impt">Ajouter le texte</button></div></details>`}
+function read(){return `<div class="rh"><button data-a="back">‹</button><b>${esc(cur.titre)}</b><button data-a="hl">Surlignage : ${S.set.hl?'oui':'non'}</button></div><article id="txt" style="font-size:${S.set.size}px">${renderText(cur)}</article><p class="end">Fin du texte</p>`}
+function rev(){
+  if(R&&R.i<R.q.length){const v=R.q[R.i];
+    return `<h1>Révision <span class="mut">${R.i+1}/${R.q.length}</span></h1><div class="card"><div class="front">${esc(v.term)}</div><div class="ctx">${esc(v.ctx||'')}</div>
+    ${R.show?`<hr style="border:0;border-top:1px solid var(--bd);margin:16px 0"><p class="tr" style="text-align:center">${esc(v.trad)}</p><p class="df" style="text-align:center">${esc(v.def)}</p>
+    <div class="row"><button data-a="rate" data-r="0">Raté</button><button data-a="rate" data-r="1">Difficile</button><button data-a="rate" data-r="2">Bien</button><button data-a="rate" data-r="3">Facile</button></div>`
+    :'<button class="big pri" style="text-align:center;margin-top:20px" data-a="reveal">Voir la réponse</button>'}</div>`}
+  const d=due().length,tot=Object.values(S.vocab).filter(v=>v.status<5).length;
+  return `<h1>Révision</h1>${R?'<p>Session terminée, bravo.</p>':''}<div class="card"><b>${d}</b> mot(s) à revoir aujourd'hui<div class="mut">${tot} mots en cours au total</div></div>
+  <button class="big pri" data-a="start" ${d?'':'disabled'}>Commencer la session</button>
+  <button class="big" data-a="go" data-v="gl">Mon glossaire</button>
+  <button class="big" data-a="anki" ${Object.keys(S.vocab).length?'':'disabled'}>Exporter mes mots pour Anki (.txt)</button>`}
+function glList(){
+  const q=keyOf(G.q||''),l=Object.entries(S.vocab).filter(([id,v])=>(!G.lang||v.lang===G.lang)&&(!G.st||String(v.status)===G.st)&&(!q||keyOf(v.term).includes(q)||keyOf(v.trad||'').includes(q))).sort((a,b)=>a[1].term.localeCompare(b[1].term));
+  return l.map(([id,v])=>`<details ${G.open===id?'open':''}><summary><b>${esc(v.term)}</b> <span class="mut">${esc(v.trad)}</span> <span class="tag">${v.status===5?'connu':v.status}</span></summary>
+  <div class="card"><input data-gf="trad" data-id="${esc(id)}" value="${esc(v.trad)}" placeholder="Traduction"><textarea data-gf="def" data-id="${esc(id)}" placeholder="Définition">${esc(v.def)}</textarea>
+  <div class="st">${[1,2,3,4,5].map(k=>`<button data-a="gst" data-id="${esc(id)}" data-v="${k}" class="${v.status===k?'on':''}">${k===5?'Connu':k}</button>`).join('')}</div>
+  <button data-a="gdel" data-id="${esc(id)}">Retirer de mes mots</button></div></details>`).join('')||'<p class="mut">Aucun mot pour l\'instant. Clique sur un mot en lecture pour l\'ajouter.</p>'}
+function gl(){return `<div class="rh"><button data-a="go" data-v="rev">‹</button><b>Mon glossaire</b></div>
+  <input id="gq" placeholder="Rechercher un mot ou une traduction" value="${esc(G.q)}" style="margin-top:12px">
+  <div class="row"><select data-gs="lang"><option value="">Toutes les langues</option>${S.langs.map(l=>`<option value="${esc(l.c)}" ${G.lang===l.c?'selected':''}>${esc(l.n)}</option>`).join('')}</select>
+  <select data-gs="st"><option value="">Tous les niveaux</option>${[1,2,3,4].map(k=>`<option value="${k}" ${G.st==k?'selected':''}>Niveau ${k}</option>`).join('')}<option value="5" ${G.st==='5'?'selected':''}>Connu</option></select></div>
+  <div id="gll">${glList()}</div>`}
+function go(v){V=v;sh=null;$('#sheet').classList.remove('open');render();scrollTo(0,0)}
+function render(){
+  document.body.classList.toggle('rd',V==='read');document.body.classList.toggle('nohl',!S.set.hl);
+  $('#v').innerHTML=({home,lib,rev,read,gl})[V]();
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.g===(V==='gl'?'rev':V)));
+  if(V==='read')requestAnimationFrame(()=>scrollTo(0,(cur.pos||0)*Math.max(0,document.documentElement.scrollHeight-innerHeight)))}
+function dl(name,txt,mime){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:mime}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+
+/* ---------- Événements ---------- */
+document.addEventListener('click',e=>{
+  const w=e.target.closest('.w');
+  if(w&&V==='read'){sh={p:+w.dataset.p,i:+w.dataset.i,n:+w.dataset.n};drawSheet();return}
+  const b=e.target.closest('[data-a]');
+  if(!b){if(sh&&!e.target.closest('#sheet')){sh=null;$('#sheet').classList.remove('open')}return}
+  const d=b.dataset;
+  switch(d.a){
+    case'go':go(d.v);break;
+    case'open':cur=S.texts.find(t=>t.id===d.id);S.last=cur.id;V='read';save();render();break;
+    case'back':go('lib');break;
+    case'del':e.stopPropagation();if(confirm('Supprimer ce texte ? Tes mots sont conservés.')){S.texts=S.texts.filter(t=>t.id!==d.id);save();render()}break;
+    case'close':sh=null;$('#sheet').classList.remove('open');break;
+    case'ext':sh.n++;drawSheet();break;
+    case'shr':sh.n--;drawSheet();break;
+    case'st':saveWord(+d.v);break;
+    case'forget':{const{p,i,n}=sh;delete S.vocab[cur.langue+'|'+keyOf(span(p,i,n).s)];refresh();sh=null;$('#sheet').classList.remove('open');save();break}
+    case'imp':parseImport($('#pj').value);break;
+    case'impt':{const t=$('#ix').value.trim(),l=$('#il').value.trim();if(!t||!l){toast('Langue et texte obligatoires');break}addText({titre:$('#it').value||'Sans titre',langue:l,niveau:$('#in').value||'?',texte:t});save();go('lib');break}
+    case'start':R={q:due().sort((a,b)=>a.due-b.due).slice(0,30),i:0,show:false};render();break;
+    case'reveal':R.show=true;render();break;
+    case'rate':{const v=R.q[R.i],r=+d.r,now=Date.now();
+      if(r===0){v.box=0;v.due=now+6e5}
+      else if(r===1)v.due=now+Math.max(1,IV[v.box]/2)*DAY;
+      else{v.box=Math.min(5,v.box+(r===3?2:1));v.due=now+Math.max(1,IV[v.box])*DAY}
+      v.status=v.box>=5?5:Math.max(1,Math.min(4,v.box));
+      R.i++;R.show=false;save();render();break}
+    case'anki':dl('mots-anki.txt','#separator:tab\n#html:true\n#guid column:1\n#notetype:Basic\n#deck:Lecteur\n'+Object.entries(S.vocab).map(([id,v])=>[id,esc(v.term)+(v.ctx?'<br><i>'+esc(v.ctx)+'</i>':''),esc(v.trad)+(v.def?'<br>'+esc(v.def):'')].join('\t').replace(/\n/g,' ')).join('\n'),'text/plain');break;
+    case'bk':dl('lecteur-sauvegarde.json',JSON.stringify(S),'application/json');break;
+    case'bki':$('#bf').click();break;
+    case'hl':S.set.hl=S.set.hl?0:1;document.body.classList.toggle('nohl',!S.set.hl);b.textContent='Surlignage : '+(S.set.hl?'oui':'non');save();break;
+    case'addl':{const c=$('#lc').value.toLowerCase().trim(),n=$('#ln').value.trim()||c.toUpperCase();if(c&&!S.langs.some(l=>l.c===c)){S.langs.push({c,n});save();render();toast('Langue ajoutée')}else toast('Code manquant ou déjà présent');break}
+    case'cp':{try{navigator.clipboard.writeText(PROMPT)}catch(err){const t=$('#pp');t.select();document.execCommand('copy')}toast('Prompt copié');break}
+    case'gst':S.vocab[d.id].status=+d.v;G.open=d.id;save();$('#gll').innerHTML=glList();break;
+    case'gdel':if(confirm('Retirer ce mot de ton glossaire ?')){delete S.vocab[d.id];save();$('#gll').innerHTML=glList()}break;
+  }});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.f){F[t.dataset.f]=t.value;render()}
+  else if(t.dataset.gf){S.vocab[t.dataset.id][t.dataset.gf]=t.value.trim();save()}
+  else if(t.dataset.gs){G[t.dataset.gs]=t.value;$('#gll').innerHTML=glList()}
+  else if(t.dataset.s){S.set[t.dataset.s]=t.dataset.s==='size'?+t.value:t.value;save()}
+  else if(t.id==='fi'){[...t.files].forEach(f=>f.text().then(parseImport))}
+  else if(t.id==='bf'&&t.files[0]){t.files[0].text().then(x=>{try{const o=JSON.parse(x);if(o.texts&&o.vocab&&confirm('Remplacer toutes les données actuelles ?')){S=Object.assign(S,o);save();go('home');toast('Sauvegarde restaurée')}}catch(err){toast('Sauvegarde illisible')}t.value=''})}});
+document.addEventListener('input',e=>{if(e.target.dataset.s==='size'){$('#sz').textContent=e.target.value;S.set.size=+e.target.value;save()}else if(e.target.id==='gq'){G.q=e.target.value;$('#gll').innerHTML=glList()}});
+addEventListener('scroll',()=>{if(V!=='read'||!cur)return;const h=document.documentElement.scrollHeight-innerHeight;cur.pos=h>0?Math.min(1,scrollY/h):0;save()},{passive:true});
+
+function boot(x){if(x)S=Object.assign(S,x);else seed();S.set=Object.assign({show:'both',size:19,hl:1,native:'fr'},S.set);if(!S.langs)S.langs=LANGS0;if((S.seeded||0)<2){seed2();S.seeded=2;save()}render()}
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+kvGet('state').then(boot,()=>boot());
+</script></body></html>
